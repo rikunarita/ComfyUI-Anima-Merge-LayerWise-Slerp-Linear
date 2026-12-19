@@ -44,7 +44,8 @@ nodes = sys.modules["anima_merge.nodes"]
 history = sys.modules["anima_merge.history"]
 
 CPU = torch.device("cpu")
-MERGE = nodes.ModelMergeAnima()
+MERGE = nodes.AnimaMergeLayerWise20B()
+GROUPS = nodes.ARCHITECTURES["20B"].groups
 PREFIX = "diffusion_model."
 
 
@@ -186,7 +187,7 @@ def on_disk(folder, name, **options):
 
 
 def merge(model1, model2, ratio=0.5, mode="slerp", **ratios):
-    return MERGE.merge(model1, model2, mode, **{**dict.fromkeys(nodes.GROUPS, ratio), **ratios})[0]
+    return MERGE.merge(nodes.ModelPair(model1, model2), mode, **{**dict.fromkeys(GROUPS, ratio), **ratios})[0]
 
 
 def weights(patcher):
@@ -202,7 +203,7 @@ def weights(patcher):
 
 def save(patcher, output, dtype="BF16", record=True, prompt=None):
     before = set(output.rglob("*.safetensors"))
-    nodes.ModelMergeAnimaSave().save(patcher, "diffusion_models/anima_merge", dtype, record, prompt, None)
+    nodes.AnimaMergeLayerWiseSave().save(patcher, "diffusion_models/anima_merge", dtype, record, prompt, None)
     (path,) = set(output.rglob("*.safetensors")) - before
     assert not list(output.rglob("*.partial"))
     return path
@@ -270,16 +271,26 @@ def check_merge(first, second, ratio, mode, merged):
 
 
 def test_node_definition():
-    inputs = nodes.ModelMergeAnima.INPUT_TYPES()["required"]
-    assert list(inputs)[:3] == ["model1", "model2", "merge_mode"]
+    inputs = nodes.AnimaMergeLayerWise20B.INPUT_TYPES()["required"]
+    assert list(inputs)[:2] == ["models", "merge_mode"]
+    assert inputs["models"][0] == nodes.PAIR
     assert "llm_adapter." in inputs and "pos_embedder." not in inputs
     assert inputs["blocks.27."][1]["default"] == 1.0
-    saving = nodes.ModelMergeAnimaSave.INPUT_TYPES()["required"]
+    saving = nodes.AnimaMergeLayerWiseSave.INPUT_TYPES()["required"]
     assert saving["save_dtype"][0] == ["FP64", "FP32", "BF16", "FP16"]
     assert saving["save_dtype"][1]["default"] == "BF16"
     assert saving["record_metadata"][1]["default"] is True
-    assert set(package.NODE_CLASS_MAPPINGS) == {"ModelMergeAnima", "ModelMergeAnimaSave"}
-    assert package.NODE_DISPLAY_NAME_MAPPINGS["ModelMergeAnimaSave"] == "Model Merge Anima Save"
+    assert set(package.NODE_CLASS_MAPPINGS) == {
+        "AnimaMergeLayerWiseLoader",
+        "AnimaMergeLayerWise20B",
+        "AnimaMergeLayerWise29B",
+        "AnimaMergeLayerWise38B",
+        "AnimaMergeLayerWiseSave",
+    }
+    assert package.NODE_DISPLAY_NAME_MAPPINGS["AnimaMergeLayerWiseSave"] == "Anima Merge Layer-wise Save"
+    for node in package.NODE_CLASS_MAPPINGS.values():
+        assert node.CATEGORY == "Anima Merge Layer-wise (Slerp \u2215 Linear)"
+        assert "/" not in node.CATEGORY.replace("Slerp \u2215 Linear", "")
 
 
 @pytest.mark.parametrize("anima", [True, False])
@@ -320,7 +331,7 @@ def test_every_weight_of_the_full_size_models_has_a_slider(anima):
             operations=comfy.ops.manual_cast,
         )
     for key in dit.state_dict():
-        assert any(key.startswith(group) for group in nodes.GROUPS), key
+        assert any(key.startswith(group) for group in GROUPS), key
 
 
 @pytest.mark.parametrize(
@@ -347,7 +358,7 @@ def test_each_slider_controls_only_its_own_weights():
     first, second = model(seed=1), model(seed=2)
     originals1, originals2 = weights(first), weights(second)
     before = {k: v.clone() for k, v in originals1.items()}
-    for group in nodes.GROUPS:
+    for group in GROUPS:
         merged = weights(merge(first, second, 1.0, "linear", **{group: 0.0}))
         for key, value in merged.items():
             source = originals2 if key.removeprefix(PREFIX).startswith(group) else originals1
@@ -588,7 +599,7 @@ def test_interrupting_leaves_no_partial_file(output):
     merged = merge(model(seed=1), model(seed=2))
     comfy.model_management.interrupt_current_processing()
     with pytest.raises(comfy.model_management.InterruptProcessingException):
-        nodes.ModelMergeAnimaSave().save(merged, "diffusion_models/anima_merge", "BF16", True)
+        nodes.AnimaMergeLayerWiseSave().save(merged, "diffusion_models/anima_merge", "BF16", True)
     assert not list(output.rglob("*.safetensors*"))
 
 

@@ -1,12 +1,37 @@
 {
-  "ModelMergeAnima": {
-    "description": "Merge two Anima (or Cosmos Predict 2 2B) models with Slerp or linear interpolation. Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.",
+  "AnimaMergeLayerWiseLoader": {
+    "description": "Load the two models to merge, and hand them to a merge node as one value. Each can come from a file or from a MODEL input (a merge result, a model with a LoRA).",
     "inputs": {
       "model1": {
-        "tooltip": "Kept at value 1.0. Its type is the type of the merged model."
+        "tooltip": "Model 1 (kept at slider value 1.0). Ignored while model1_input is connected."
+      },
+      "model1_dtype": {
+        "tooltip": "as_stored: keep the type of the file (FP32 files need twice the memory of BF16 files). default: the type ComfyUI picks for your device."
       },
       "model2": {
-        "tooltip": "Taken at value 0.0."
+        "tooltip": "Model 2 (taken at slider value 0.0). Ignored while model2_input is connected."
+      },
+      "model2_dtype": {
+        "tooltip": "as_stored: keep the type of the file (FP32 files need twice the memory of BF16 files). default: the type ComfyUI picks for your device."
+      },
+      "model1_input": {
+        "tooltip": "Use this model as model 1 instead of the file."
+      },
+      "model2_input": {
+        "tooltip": "Use this model as model 2 instead of the file."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Model 1 and model 2, for the merge node."
+      }
+    }
+  },
+  "AnimaMergeLayerWise20B": {
+    "description": "Merge two Anima (or Cosmos Predict 2 2B) models, 28 blocks, with Slerp or linear interpolation layer by layer. Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.",
+    "inputs": {
+      "models": {
+        "tooltip": "Model 1 and model 2, from the Anima Merge Layer-wise Loader."
       },
       "merge_mode": {
         "tooltip": "slerp: interpolate direction and norm per tensor. linear: weighted average."
@@ -18,7 +43,39 @@
       }
     }
   },
-  "ModelMergeAnimaSave": {
+  "AnimaMergeLayerWise29B": {
+    "description": "Merge two Anima 2.9B models (40 blocks), or a 2.9B model and a 2B model, with Slerp or linear interpolation layer by layer. The blocks of a 2B model are matched to the 2.9B blocks with the same weights; the 12 blocks that 2B lacks keep the weights of the 2.9B model, and their sliders are ignored. Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.",
+    "inputs": {
+      "models": {
+        "tooltip": "Model 1 and model 2, from the Anima Merge Layer-wise Loader."
+      },
+      "merge_mode": {
+        "tooltip": "slerp: interpolate direction and norm per tensor. linear: weighted average."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "The merged model, with the layers of the larger of the two models."
+      }
+    }
+  },
+  "AnimaMergeLayerWise38B": {
+    "description": "Merge two Anima 3.8B models (52 blocks), or a 3.8B model and a 2.9B or 2B model, with Slerp or linear interpolation layer by layer. The blocks of a smaller model are matched to the 3.8B blocks with the same weights; the blocks it lacks keep the weights of the 3.8B model, and their sliders are ignored. The Semantic Connector bundled in 3.8B v1.1 files is merged with its own slider, or copied if only one model has it. Each value is the share of model1: 1.0 keeps model1, 0.0 takes model2.",
+    "inputs": {
+      "models": {
+        "tooltip": "Model 1 and model 2, from the Anima Merge Layer-wise Loader."
+      },
+      "merge_mode": {
+        "tooltip": "slerp: interpolate direction and norm per tensor. linear: weighted average."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "The merged model, with the layers of the larger of the two models."
+      }
+    }
+  },
+  "AnimaMergeLayerWiseSave": {
     "description": "Save an Anima diffusion model. Merged weights are recomputed in float64 from the source models and rounded once to the chosen type.",
     "inputs": {
       "model": {

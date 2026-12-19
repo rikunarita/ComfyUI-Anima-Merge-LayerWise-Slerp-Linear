@@ -11,12 +11,25 @@ import json
 import logging
 import os
 import struct
+import tomllib
 import uuid
 
 from .native import VERSION
 
+NAME = "comfyui-anima-merge-layerwise-slerp-linear"
+
+
+def _package_version():
+    """The version of this package (pyproject.toml); the version of the native core if that cannot be read."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pyproject.toml"), "rb") as file:
+            return str(tomllib.load(file)["project"]["version"])
+    except (OSError, ValueError, KeyError):
+        return VERSION
+
+
 FORMAT = 1
-TOOL = f"comfyui-anima-merge-slerp-linear {VERSION}"
+TOOL = f"{NAME} {_package_version()}"
 RECORD_KEY = "anima_merge.record"
 HISTORY_KEY = "anima_merge.history"
 DATA_HASH_KEY = "anima_merge.data_sha256"

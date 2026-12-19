@@ -1,12 +1,37 @@
 {
-  "ModelMergeAnima": {
-    "description": "Anima（または Cosmos Predict 2 2B）の2つのモデルを、Slerp か線形補間でマージします。各値は model1 の割合で、1.0 なら model1、0.0 なら model2 になります。",
+  "AnimaMergeLayerWiseLoader": {
+    "description": "マージする2つのモデルを読み込み、1つの値としてマージノードに渡します。それぞれファイルか MODEL 入力（マージ結果や LoRA 適用後のモデル）から取れます。",
     "inputs": {
       "model1": {
-        "tooltip": "値が 1.0 のときに残るモデル。マージ結果の型はこのモデルに合わせます。"
+        "tooltip": "モデル1（スライダー値 1.0 で残るモデル）。model1_input をつなぐと無視されます。"
+      },
+      "model1_dtype": {
+        "tooltip": "as_stored: ファイルの型のまま読み込みます（FP32 のファイルは BF16 の2倍のメモリが必要です）。default: ComfyUI がお使いのデバイスに合わせて選ぶ型。"
       },
       "model2": {
-        "tooltip": "値が 0.0 のときに使うモデル。"
+        "tooltip": "モデル2（スライダー値 0.0 で使うモデル）。model2_input をつなぐと無視されます。"
+      },
+      "model2_dtype": {
+        "tooltip": "as_stored: ファイルの型のまま読み込みます（FP32 のファイルは BF16 の2倍のメモリが必要です）。default: ComfyUI がお使いのデバイスに合わせて選ぶ型。"
+      },
+      "model1_input": {
+        "tooltip": "ファイルの代わりに、このモデルをモデル1として使います。"
+      },
+      "model2_input": {
+        "tooltip": "ファイルの代わりに、このモデルをモデル2として使います。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "マージノードに渡す、モデル1とモデル2。"
+      }
+    }
+  },
+  "AnimaMergeLayerWise20B": {
+    "description": "Anima（または Cosmos Predict 2 2B）の2つのモデル（28ブロック）を、層ごとに Slerp か線形補間でマージします。各値は model1 の割合で、1.0 なら model1、0.0 なら model2 になります。",
+    "inputs": {
+      "models": {
+        "tooltip": "モデル1とモデル2。Anima Merge Layer-wise Loader の出力をつなぎます。"
       },
       "merge_mode": {
         "tooltip": "slerp: テンソルごとに向きと大きさを補間します。linear: 加重平均です。"
@@ -18,7 +43,39 @@
       }
     }
   },
-  "ModelMergeAnimaSave": {
+  "AnimaMergeLayerWise29B": {
+    "description": "Anima 2.9B の2つのモデル（40ブロック）、または 2.9B と 2B のモデルを、層ごとに Slerp か線形補間でマージします。2B のブロックは同じ重みを持つ 2.9B のブロックに対応づけ、2B にない12ブロックは 2.9B の重みをそのまま残し、そのスライダーは無視します。各値は model1 の割合で、1.0 なら model1、0.0 なら model2 になります。",
+    "inputs": {
+      "models": {
+        "tooltip": "モデル1とモデル2。Anima Merge Layer-wise Loader の出力をつなぎます。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp: テンソルごとに向きと大きさを補間します。linear: 加重平均です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "マージしたモデル。層構成は、2つのモデルのうち大きいほうのものになります。"
+      }
+    }
+  },
+  "AnimaMergeLayerWise38B": {
+    "description": "Anima 3.8B の2つのモデル（52ブロック）、または 3.8B と 2.9B・2B のモデルを、層ごとに Slerp か線形補間でマージします。小さいモデルのブロックは同じ重みを持つ 3.8B のブロックに対応づけ、小さいモデルにないブロックは 3.8B の重みをそのまま残し、そのスライダーは無視します。3.8B v1.1 のファイルに同梱された Semantic Connector は専用のスライダーでマージし、片方のモデルだけにある場合はコピーします。各値は model1 の割合で、1.0 なら model1、0.0 なら model2 になります。",
+    "inputs": {
+      "models": {
+        "tooltip": "モデル1とモデル2。Anima Merge Layer-wise Loader の出力をつなぎます。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp: テンソルごとに向きと大きさを補間します。linear: 加重平均です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "マージしたモデル。層構成は、2つのモデルのうち大きいほうのものになります。"
+      }
+    }
+  },
+  "AnimaMergeLayerWiseSave": {
     "description": "Anima の拡散モデルを保存します。マージした重みは元のモデルから float64 で再計算し、選んだ型へ一度だけ丸めます。",
     "inputs": {
       "model": {

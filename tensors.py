@@ -12,8 +12,10 @@ import comfy.lora
 import torch
 from comfy.model_patcher import get_key_weight
 from comfy.weight_adapter import WeightAdapterBase
+from safetensors import safe_open
 
 from .native import core
+from .originals import stamp
 
 try:
     from comfy.quant_ops import QuantizedTensor
@@ -112,6 +114,50 @@ class Dequantized:
         return value if value.dtype in DTYPE_NAMES else value.to(torch.float32)
 
 
+HEADER_DTYPES = {
+    "F64": torch.float64,
+    "F32": torch.float32,
+    "F16": torch.float16,
+    "BF16": torch.bfloat16,
+    "F8_E4M3": torch.float8_e4m3fn,
+    "F8_E5M2": torch.float8_e5m2,
+    "I64": torch.int64,
+    "I32": torch.int32,
+    "I16": torch.int16,
+    "I8": torch.int8,
+    "U8": torch.uint8,
+    "BOOL": torch.bool,
+}
+
+
+class FileTensor:
+    """A tensor of a model file that the loaded model does not hold.
+
+    The Semantic Connector of Anima 3.8B v1.1 is bundled in the model file, but ComfyUI does not load it.
+    It is merged and saved from the file, one tensor at a time.
+    """
+
+    def __init__(self, path, name, shape, dtype):
+        self.path = path
+        self.name = name
+        self.shape = torch.Size(shape)
+        self.dtype = dtype
+        self.stamp = stamp(path)
+        self.ident = ("file", path, name)
+        self.unverified = None
+
+    @property
+    def tensor(self):
+        if stamp(self.path) != self.stamp:
+            raise RuntimeError(f"{os.path.basename(self.path)} changed after it was loaded")
+        with safe_open(self.path, framework="pt", device="cpu") as handle:
+            return handle.get_tensor(self.name)
+
+    def load(self):
+        tensor = self.tensor
+        return tensor if tensor.dtype in DTYPE_NAMES else tensor.to(torch.float64)
+
+
 class Patched:
     """Another node changed the weight (LoRA etc.); those patches are applied in float64."""
 
@@ -190,7 +236,7 @@ def shape_of(terms):
     leaf = terms[0][1]
     while isinstance(leaf, Patched):
         leaf = leaf.base[0][1]
-    return leaf.tensor.shape
+    return leaf.shape if isinstance(leaf, FileTensor) else leaf.tensor.shape
 
 
 def materialize(terms, dtype):
@@ -266,6 +312,8 @@ def digest(changes):
             feed(item.patches)
         elif isinstance(item, (Raw, Dequantized)):
             feed(item.tensor)
+        elif isinstance(item, FileTensor):
+            feed((item.path, item.name, item.stamp))
         elif isinstance(item, torch.Tensor):
             value = on_cpu(item.dequantize() if is_quantized(item) else item.detach())
             result.update(f"T{value.dtype}{tuple(value.shape)}".encode())

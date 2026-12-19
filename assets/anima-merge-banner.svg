@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="2520" height="1080" viewBox="0 0 2520 1080" role="img" aria-labelledby="title desc">
-  <title id="title">ComfyUI Anima Merge (Slerp / Linear)</title>
+  <title id="title">ComfyUI Anima Merge Layer-wise (Slerp / Linear)</title>
   <desc id="desc">Comfy Ink 21 by 9 registry banner with a left lockup and a large right-cropped 28-orbit Plum and Yellow glass atom.</desc>
   <defs>
     <linearGradient id="glassOrbit" x1="1985" y1="90" x2="2890" y2="970" gradientUnits="userSpaceOnUse">
@@ -165,6 +165,6 @@
 
   <g font-family="Inter, Helvetica Neue, Arial, sans-serif" text-rendering="geometricPrecision" filter="url(#typeDepth)">
     <text x="170" y="520" font-size="104" font-weight="500" letter-spacing="1" fill="url(#typeGlass)" stroke="url(#typeEdge)" stroke-width="2.6" paint-order="stroke fill" stroke-linejoin="round">ComfyUI Anima Merge</text>
-    <text x="174" y="622" font-size="64" font-weight="300" letter-spacing="3.4" fill="url(#typeGlass)" fill-opacity="0.9" stroke="url(#typeEdge)" stroke-width="1.8" paint-order="stroke fill" stroke-linejoin="round">(Slerp / Linear)</text>
+    <text x="174" y="622" font-size="64" font-weight="300" letter-spacing="3.4" fill="url(#typeGlass)" fill-opacity="0.9" stroke="url(#typeEdge)" stroke-width="1.8" paint-order="stroke fill" stroke-linejoin="round">Layer-wise (Slerp / Linear)</text>
   </g>
 </svg>

@@ -1,22 +1,22 @@
 [project]
-name = "comfyui-anima-merge-slerp-linear"
+name = "comfyui-anima-merge-layerwise-slerp-linear"
 version = "1.0.0"
-description = "Merge Anima models with Slerp or linear interpolation, with per-block and LLM adapter control. Also works with Cosmos Predict 2 2B."
+description = "Merge Anima models layer by layer with Slerp or linear interpolation, including the 2.9B and 3.8B architecture-modified models. Also works with Cosmos Predict 2 2B."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear"
-Issues = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/issues"
-Changelog = "https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/releases"
+Repository = "https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear"
+Issues = "https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/issues"
+Changelog = "https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/releases"
 
 [tool.comfy]
 PublisherId = "rikunarita7669"
-DisplayName = "ComfyUI Anima Merge (Slerp / Linear)"
-Icon = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/anima-merge-icon.svg"
-Banner = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/main/assets/anima-merge-banner.svg"
+DisplayName = "ComfyUI Anima Merge Layer-wise (Slerp / Linear)"
+Icon = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/main/assets/anima-merge-icon.svg"
+Banner = "https://raw.githubusercontent.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/main/assets/anima-merge-banner.svg"
 
 [tool.ruff]
 line-length = 120

@@ -1,7 +1,7 @@
-# ComfyUI Anima Merge (Slerp / Linear)
+# ComfyUI Anima Merge Layer-wise (Slerp / Linear)
 
 <p align="center">
-  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
+  <img alt="ComfyUI Anima Merge Layer-wise (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">
@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
@@ -30,12 +30,16 @@
   <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
-Merge Anima models with Slerp or linear interpolation, with per-block and LLM adapter control.
-Also works with Cosmos Predict 2 2B.
+Merge Anima models layer by layer with Slerp or linear interpolation, with a slider for every block and for
+the LLM adapter. Supports the architecture-expanded **Anima 2.9B** and **Anima 3.8B** as well as the original 2B,
+and also works with Cosmos Predict 2 2B.
 
 ## Features
 
-- **Slerp or linear**, with a separate slider for each of the 28 blocks, the embedders, the final layer and the LLM adapter
+- **Slerp or linear**, with a separate slider for every block, the embedders, the final layer and the LLM adapter
+- **2B, 2.9B and 3.8B**: one merge node per architecture, and models of different generations can be merged
+  (see [Merging different generations](#merging-different-generations))
+- **One loader, one input**: the loader node loads model 1 and model 2 and hands them to the merge node as a single value
 - **Layer guide on screen**: put the pointer on a slider and a panel beside the node says what that layer does
 - **Full precision**: weights are read from your model files, computed in float64 on the CPU, and rounded once to
   FP64, FP32, BF16 (default) or FP16
@@ -50,45 +54,73 @@ Also works with Cosmos Predict 2 2B.
 With [comfy-cli](https://github.com/Comfy-Org/comfy-cli):
 
 ```bash
-comfy node install comfyui-anima-merge-slerp-linear
+comfy node install comfyui-anima-merge-layerwise-slerp-linear
 ```
 
 Or clone into `custom_nodes`:
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
-Restart ComfyUI. Both nodes are under **model → merging → model specific**.
+Restart ComfyUI. The nodes are in the folder **Anima Merge Layer-wise (Slerp ∕ Linear)** of the node library. The
+`∕` in that name is U+2215 (DIVISION SLASH), which looks like `/`: ComfyUI cuts category names at every real `/`, which
+would split the name into two folders.
+
+> **Upgrading from the old package `comfyui-anima-merge-slerp-linear`:** this package replaces it under a new name
+> (`comfyui-anima-merge-layerwise-slerp-linear`), and its nodes are new: `ModelMergeAnima` and `ModelMergeAnimaSave` no
+> longer exist. Workflows that use them must be rebuilt with the loader, a merge node and the save node. Files merged
+> with the old package keep their history.
 
 ## Quick start
 
 ```text
-Load Diffusion Model (A) ─ model1 ┐
-                                  ├─ Model Merge Anima ── Model Merge Anima Save
-Load Diffusion Model (B) ─ model2 ┘
+Anima Merge Layer-wise Loader ── models ── Anima Merge Layer-wise 3.8B ── model ── Anima Merge Layer-wise Save
+  model1: file or MODEL                      (or 2.9B, or 2B)
+  model2: file or MODEL
 ```
 
-1. Connect the two models. Every slider is **model1's share**: `1.0` keeps model1, `0.0` takes model2.
-2. Sliders start at `1.0`, so **set them first**: with the defaults the result is model1.
-3. Run. The file is written to `ComfyUI/output/diffusion_models/`.
-4. To use it, move it to `ComfyUI/models/diffusion_models/`.
+1. In the loader, choose the two model files (or connect `MODEL` inputs), and connect `models` to the merge node for the
+   **larger** of the two architectures: 2B for 28 blocks, 2.9B for 40, 3.8B for 52.
+2. Every slider is **model1's share**: `1.0` keeps model1, `0.0` takes model2.
+3. Sliders start at `1.0`, so **set them first**: with the defaults the result is model1.
+4. Run. The file is written to `ComfyUI/output/diffusion_models/`.
+5. To use it, move it to `ComfyUI/models/diffusion_models/`.
 
 The merged `MODEL` can also go straight into a sampler to try a ratio before saving it.
 
 ## Nodes
 
-### Model Merge Anima (Slerp / Linear)
+### Anima Merge Layer-wise Loader
 
-| Input                                             | Meaning                                              |
-| ------------------------------------------------- | ---------------------------------------------------- |
-| `model1`, `model2`                                | Two Anima models (or two Cosmos Predict 2 2B models) |
-| `merge_mode`                                      | `slerp` or `linear`                                  |
-| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | Input and timestep embedders                         |
-| `blocks.0.` … `blocks.27.`                        | The 28 transformer blocks                            |
-| `final_layer.`                                    | Output layer                                         |
-| `llm_adapter.`                                    | Anima's text adapter (no effect on Predict 2)        |
+| Input                                     | Meaning                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `model1`, `model2`                        | Files in `models/diffusion_models`                                                   |
+| `model1_dtype`, `model2_dtype`            | `as_stored` (default) keeps the type stored in the file; `default` lets ComfyUI pick |
+| `model1_input`, `model2_input` (optional) | A `MODEL` to use instead of the file: a merge result, a model with a LoRA            |
+
+The output `models` carries both models as one value. Every merge node has exactly this one input terminal.
+With `as_stored`, an FP32 file is loaded as FP32 and nothing is rounded before the merge. It needs twice the memory of a
+BF16 file.
+
+### Merge nodes
+
+| Node                                         | ID                       | Models it merges                  | Sliders |
+| -------------------------------------------- | ------------------------ | --------------------------------- | ------- |
+| Anima Merge Layer-wise 2B (Slerp / Linear)   | `AnimaMergeLayerWise20B` | 2B (28 blocks)                    | 33      |
+| Anima Merge Layer-wise 2.9B (Slerp / Linear) | `AnimaMergeLayerWise29B` | 2.9B (40 blocks), and 2B          | 45      |
+| Anima Merge Layer-wise 3.8B (Slerp / Linear) | `AnimaMergeLayerWise38B` | 3.8B (52 blocks), and 2.9B and 2B | 58      |
+
+| Input                                             | Meaning                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| `models`                                          | The output of the loader                                      |
+| `merge_mode`                                      | `slerp` or `linear`                                           |
+| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | Input and timestep embedders                                  |
+| `blocks.0.` …                                     | The transformer blocks (up to `blocks.27.`, `.39.` or `.51.`) |
+| `final_layer.`                                    | Output layer                                                  |
+| `llm_adapter.`                                    | Anima's text adapter (no effect on Predict 2)                 |
+| `anima_v2_connector.` (3.8B node only)            | The Semantic Connector of 3.8B v1.1 files                     |
 
 While the pointer is on one of the layer sliders, and while you drag it, a panel beside the node describes the
 layer. The descriptions are **a rough guide, not a guarantee**: those of `blocks.0.` to `blocks.27.` summarise
@@ -101,9 +133,43 @@ its length, so merged weights do not shrink the way an average of two different 
 Some tensors have no meaningful arc and are merged **linearly** even in `slerp` mode: biases and other
 1-D tensors, tensors under 64 elements, nearly parallel or opposite tensors (|cos| > 0.9995), tensors that
 are almost zero, tensors holding NaN or Inf, and the rare case where the Slerp result would not fit in
-model1's data type or in the saved type. The console shows how many tensors used each method.
+the data type of the merged model (that of the larger model, model1 if they are equally large) or in the saved type. The console shows how many tensors used each method.
 
-### Model Merge Anima Save
+### Merging different generations
+
+The 2.9B and 3.8B models were made by inserting 12 new blocks between the blocks of the previous generation, so block
+numbers shift from generation to generation. Each merge node therefore takes models of **its own generation and of every
+earlier one**, and puts each block of a smaller model next to the block of the larger model that holds the same weights.
+
+- The sliders are numbered like the node's own architecture (`blocks.0.` to `blocks.51.` on the 3.8B node).
+- The result has the layout of the **larger** of the two models and starts from its weights. Blocks that both models have
+  are merged; the others keep the larger model's weights.
+- A slider is **ignored** for a block that only one of the models has, or that neither has. For example, `blocks.2.` of
+  the 2.9B node when one model is 2B; or the 12 sliders of the new 3.8B blocks when two 2.9B models are merged in the
+  3.8B node (the result is a 2.9B model).
+- A model with more blocks than the node supports, such as a 3.8B model in the 2.9B node, is refused.
+
+| Generation | Blocks inserted into the previous one (numbered in this generation) | Source                                                                                               |
+| ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 2.9B       | 2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36                         | `expand_manifest.json` published with [Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B) |
+| 3.8B       | 3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47                        | Not published. Found by comparing the released weights; two independent community analyses agree     |
+
+The panel for the layer sliders shows the 2B description for every block a model inherited from 2B, and says which blocks
+were added later.
+
+### The 3.8B connector
+
+Anima 3.8B v1.1 files bundle the weights of the Semantic Connector v2 (`net.anima_v2_connector.*`) next to the diffusion
+model. ComfyUI ignores them; the 3.8B node handles them as extra tensors of the file:
+
+- If both models have a connector, it is merged with the `anima_v2_connector.` slider. If only one has it, it is copied.
+- The saved file gets the connector under its original names, with the file's `architecture` and `anima_v2_*` metadata,
+  so loaders that read the connector can use it.
+- The connector is tied to the `llm_adapter` of the model it comes from. If you merge `llm_adapter` as well, the node
+  warns, because the connector's quality anchor no longer matches.
+- The 2B and 2.9B nodes do not carry a connector.
+
+### Anima Merge Layer-wise Save
 
 | Input             | Default                        | Meaning                                                |
 | ----------------- | ------------------------------ | ------------------------------------------------------ |
@@ -122,7 +188,7 @@ When loading a file, ComfyUI picks the inference type for your device, so FP64 o
 itself mean FP64 or FP32 sampling. `FP16` has a much smaller range than `BF16`; values beyond it are stored
 as the largest FP16 value and reported.
 
-> ComfyUI's own save node also accepts the merged model, but it stores model1's data type and writes
+> ComfyUI's own save node also accepts the merged model, but it stores the data type of the larger model and writes
 > neither the merge history nor the warnings.
 
 ## Precision
@@ -138,7 +204,7 @@ files. A file tensor is used only if converting it to the loaded type gives exac
   saved file carries a warning.
 - What **another** node mixes in, such as the second model of a core merge node, is taken as ComfyUI holds it
   in memory.
-- The sampled preview uses model1's data type. The saved file is the precise result.
+- The sampled preview uses the data type of the larger model (model1 if they are equally large). The saved file is the precise result.
 
 ## Merge history
 
@@ -184,7 +250,8 @@ side exactly, so NaN or Inf on the other side does not spread.
 
 ## Compatibility
 
-- Anima with Anima, or Cosmos Predict 2 2B with Cosmos Predict 2 2B (28 blocks).
+- Anima with Anima, or Cosmos Predict 2 2B with Cosmos Predict 2 2B, in any mix of the 28, 40 and 52 block
+  generations that the node accepts (see [Merging different generations](#merging-different-generations)).
 - The model class, weight names and shapes must match exactly. Otherwise the node stops with an error that
   says what differs. This covers Anima with Predict 2, and the 14B models.
 - FP32, FP16, BF16 and FP8 (including ComfyUI's quantized formats) can be mixed freely. Loaders that keep
@@ -227,7 +294,9 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 | ------------------- | ----------------------------------------------------------------- |
 | `rust/core`         | Conversions, statistics, coefficients, evaluation (no Python)     |
 | `rust/py`           | PyO3 bindings (`abi3` for 3.12+, `abi3t` for free-threaded 3.15+) |
-| `nodes.py`          | The two nodes, compatibility checks                               |
+| `nodes.py`          | The merge and save nodes, compatibility checks                    |
+| `loader.py`         | The loader node and the value it hands to the merge nodes         |
+| `architectures.py`  | The 2B, 2.9B and 3.8B block layouts and the maps between them     |
 | `tensors.py`        | Weights as combinations of source tensors; the ComfyUI patch      |
 | `originals.py`      | Reads and verifies the weights in the source files                |
 | `history.py`        | Merge records                                                     |
@@ -273,8 +342,8 @@ scaling, so they neither overflow nor underflow.
 
 ### ComfyUI integration
 
-The merge node returns a clone of model1 whose patches are lazy weight adapters. ComfyUI builds a merged
-weight (in model1's type) only when it needs it, and the adapter keeps it so that low-VRAM patching does not
+The merge node returns a clone of the larger of the two models (model1 if they are equally large) whose patches are lazy weight adapters. ComfyUI builds a merged
+weight (in that model's type) only when it needs it, and the adapter keeps it so that low-VRAM patching does not
 recompute it at every step. When another node computes with a merged weight in float64, it gets the float64
 value. Core nodes such as `ModelMergeSimple` can consume the result.
 
@@ -309,7 +378,7 @@ BOLT only supports the Linux binary format. The binaries are tested on their pla
 BOLT rewrites the program headers, so the build restores the `PT_GNU_STACK` header afterwards. Without it glibc 2.41 and newer refuse to load the library. The Linux jobs run on Ubuntu 26.04 and check this.
 
 ```bash
-gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
 On Intel Macs and Windows on Arm, only the core is tested: there is no current PyTorch package for them on
