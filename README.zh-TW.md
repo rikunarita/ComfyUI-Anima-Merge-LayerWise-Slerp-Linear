@@ -1,7 +1,7 @@
-# ComfyUI Anima Merge (Slerp / Linear)
+# ComfyUI Anima Merge Layer-wise (Slerp / Linear)
 
 <p align="center">
-  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
+  <img alt="ComfyUI Anima Merge Layer-wise (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">
@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
@@ -30,12 +30,15 @@
   <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
-使用 Slerp 或線性插值合併 Anima 模型，可分別設定各層以及 LLM 轉接器的比例。
-也適用於 Cosmos Predict 2 2B。
+依層用 Slerp 或線性插值合併 Anima 模型，每個層和 LLM 轉接器都有獨立滑桿。除原版 2B 外，還支援改造了架構的
+**Anima 2.9B** 和 **Anima 3.8B**，也適用於 Cosmos Predict 2 2B。
 
 ## 特色
 
-- **Slerp 或線性**可選；28 個層、各嵌入器、最終層和 LLM 轉接器都有獨立滑桿
+- **Slerp 或線性**可選；每個層、各嵌入器、最終層和 LLM 轉接器都有獨立滑桿
+- **支援 2B、2.9B 和 3.8B**：每種架構有各自的合併節點，不同世代的模型也可以互相合併
+  （見[合併不同世代的模型](#合併不同世代的模型)）
+- **一個載入器、一個輸入**：載入器節點讀取模型 1 和模型 2，並作為一個值交給合併節點
 - **介面內的層說明**：把游標移到滑桿上，節點旁邊會顯示該層的作用
 - **高精度**：從模型檔案讀取權重，在 CPU 上以 float64 計算，只捨入一次到 FP64、FP32、BF16（預設）或 FP16
 - **省記憶體**：合併時只計算係數，儲存時逐一處理張量
@@ -49,45 +52,70 @@
 使用 [comfy-cli](https://github.com/Comfy-Org/comfy-cli)：
 
 ```bash
-comfy node install comfyui-anima-merge-slerp-linear
+comfy node install comfyui-anima-merge-layerwise-slerp-linear
 ```
 
 或複製到 `custom_nodes`：
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
-重新啟動 ComfyUI。兩個節點位於 **model → merging → model specific**。
+重新啟動 ComfyUI。節點位於節點庫的 **Anima Merge Layer-wise (Slerp ∕ Linear)** 資料夾。名稱中的 `∕` 是 U+2215
+（DIVISION SLASH），外觀與 `/` 相似：ComfyUI 會在每個真正的 `/` 處切分分類名稱，名稱會被拆成兩個資料夾。
+
+> **從舊套件 `comfyui-anima-merge-slerp-linear` 遷移：** 本套件以新名稱（`comfyui-anima-merge-layerwise-slerp-linear`）取代它，
+> 節點也已更換：`ModelMergeAnima` 和 `ModelMergeAnimaSave` 已不存在。使用它們的工作流程需要用載入器、合併節點和儲存節點重新建立。
+> 用舊套件合併的檔案，其歷史記錄仍可讀取。
 
 ## 快速上手
 
 ```text
-Load Diffusion Model (A) ─ model1 ┐
-                                  ├─ Model Merge Anima ── Model Merge Anima Save
-Load Diffusion Model (B) ─ model2 ┘
+Anima Merge Layer-wise Loader ── models ── Anima Merge Layer-wise 3.8B ── model ── Anima Merge Layer-wise Save
+  model1：檔案或 MODEL                       （或 2.9B、2B）
+  model2：檔案或 MODEL
 ```
 
-1. 連接兩個模型。所有滑桿都表示 **model1 的占比**：`1.0` 保留 model1，`0.0` 使用 model2。
-2. 滑桿預設為 `1.0`，**請先設定數值**：維持預設時輸出就是 model1。
-3. 執行。檔案會寫入 `ComfyUI/output/diffusion_models/`。
-4. 使用前，請把它移到 `ComfyUI/models/diffusion_models/`。
+1. 在載入器中選擇兩個模型檔案（或連接 `MODEL` 輸入），並把 `models` 接到兩者中**較大**架構的合併節點：
+   28 層用 2B，40 層用 2.9B，52 層用 3.8B。
+2. 所有滑桿都表示 **model1 的占比**：`1.0` 保留 model1，`0.0` 使用 model2。
+3. 滑桿預設為 `1.0`，**請先設定數值**：維持預設時輸出就是 model1。
+4. 執行。檔案會寫入 `ComfyUI/output/diffusion_models/`。
+5. 使用前，請把它移到 `ComfyUI/models/diffusion_models/`。
 
 合併得到的 `MODEL` 也可以直接接到取樣器，在儲存之前先試用比例。
 
 ## 節點
 
-### Model Merge Anima (Slerp / Linear)
+### Anima Merge Layer-wise Loader
 
-| 輸入                                              | 含義                                               |
-| ------------------------------------------------- | -------------------------------------------------- |
-| `model1`, `model2`                                | 兩個 Anima 模型（或兩個 Cosmos Predict 2 2B 模型） |
-| `merge_mode`                                      | `slerp` 或 `linear`                                |
-| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | 輸入與時間步嵌入器                                 |
-| `blocks.0.` … `blocks.27.`                        | 28 個 Transformer 層                               |
-| `final_layer.`                                    | 輸出層                                             |
-| `llm_adapter.`                                    | Anima 的文字轉接器（對 Predict 2 無效）            |
+| 輸入                                   | 含義                                                               |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `model1`, `model2`                     | `models/diffusion_models` 中的檔案                                 |
+| `model1_dtype`, `model2_dtype`         | `as_stored`（預設）保持檔案中儲存的型別；`default` 由 ComfyUI 選擇 |
+| `model1_input`, `model2_input`（可選） | 用來取代檔案的 `MODEL`：合併結果、套用了 LoRA 的模型等             |
+
+輸出 `models` 把兩個模型合成一個值。合併節點只有這一個輸入端子。
+使用 `as_stored` 時，FP32 檔案按 FP32 載入，合併之前不會有任何捨入。所需記憶體是 BF16 檔案的兩倍。
+
+### 合併節點
+
+| 節點                                         | ID                       | 可合併的模型               | 滑桿數 |
+| -------------------------------------------- | ------------------------ | -------------------------- | ------ |
+| Anima Merge Layer-wise 2B (Slerp / Linear)   | `AnimaMergeLayerWise20B` | 2B（28 層）                | 33     |
+| Anima Merge Layer-wise 2.9B (Slerp / Linear) | `AnimaMergeLayerWise29B` | 2.9B（40 層）和 2B         | 45     |
+| Anima Merge Layer-wise 3.8B (Slerp / Linear) | `AnimaMergeLayerWise38B` | 3.8B（52 層）以及 2.9B、2B | 58     |
+
+| 輸入                                              | 含義                                                  |
+| ------------------------------------------------- | ----------------------------------------------------- |
+| `models`                                          | 載入器的輸出                                          |
+| `merge_mode`                                      | `slerp` 或 `linear`                                   |
+| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | 輸入與時間步嵌入器                                    |
+| `blocks.0.` …                                     | Transformer 層（最多到 `blocks.27.`、`.39.`、`.51.`） |
+| `final_layer.`                                    | 輸出層                                                |
+| `llm_adapter.`                                    | Anima 的文字轉接器（對 Predict 2 無效）               |
+| `anima_v2_connector.`（僅 3.8B 節點）             | 3.8B v1.1 檔案內建的 Semantic Connector               |
 
 游標停在層滑桿上以及拖曳滑桿時，節點旁邊會顯示該層的說明。說明**僅供參考，並不保證效果**：`blocks.0.` 至
 `blocks.27.` 的說明摘要自 [crody 關於 Anima 合併的文章](https://note.com/crody/n/n691b389d46d0)（日文，內容為作者的經驗），
@@ -97,10 +125,38 @@ Load Diffusion Model (B) ─ model2 ┘
 不同方向那樣變小。
 
 有些張量談不上弧線，即使在 `slerp` 模式下也以**線性**合併：偏置等一維張量、元素少於 64 的張量、幾乎平行或相反的
-張量（|cos| > 0.9995）、幾乎為零的張量、含 NaN 或 Inf 的張量，以及 Slerp 結果超出 model1 型別或儲存型別範圍的
+張量（|cos| > 0.9995）、幾乎為零的張量、含 NaN 或 Inf 的張量，以及 Slerp 結果超出合併結果型別（較大模型的型別）或儲存型別範圍的
 罕見情況。主控台會顯示每種方式處理了多少張量。
 
-### Model Merge Anima Save
+### 合併不同世代的模型
+
+2.9B 和 3.8B 是在上一世代的層之間插入 12 個新層而成的，所以層號會隨世代而移動。因此每個合併節點接受**自己這一世代
+以及所有更早世代**的模型，並把較小模型的每一層，對應到較大模型中權重相同的那一層。
+
+- 滑桿的編號依該節點自己的架構（3.8B 節點是 `blocks.0.` 至 `blocks.51.`）。
+- 結果採用兩個模型中**較大者**的層結構，並從它的權重出發。兩個模型都有的層會被合併，其餘的層保留較大模型的權重。
+- 對只有一個模型有、或兩個模型都沒有的層，滑桿會被**忽略**。例如其中一個是 2B 時 2.9B 節點的 `blocks.2.`；或在
+  3.8B 節點中合併兩個 2.9B 模型時，3.8B 新增的 12 層的滑桿（結果是 2.9B 模型）。
+- 層數超出節點支援範圍的模型（例如把 3.8B 模型放進 2.9B 節點）會被拒絕。
+
+| 世代 | 插入上一世代的層（依該世代的編號）           | 來源                                                                                         |
+| ---- | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2.9B | 2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36  | [Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B) 附帶的 `expand_manifest.json` |
+| 3.8B | 3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47 | 未公布。透過比較已發布的權重得出，兩個獨立的社群分析結果一致                                 |
+
+層說明面板對繼承自 2B 的每一層顯示 2B 的說明，並標明哪些層是後來新增的。
+
+### 3.8B 的 Connector
+
+Anima 3.8B v1.1 檔案除擴散模型外，還內建了 Semantic Connector v2 的權重（`net.anima_v2_connector.*`）。ComfyUI 會忽略它們，
+3.8B 節點則把它們當作檔案的額外張量來處理：
+
+- 兩個模型都有 Connector 時，用 `anima_v2_connector.` 滑桿合併；只有一個模型有時，原樣複製。
+- 儲存的檔案會以原名寫入 Connector，並沿用檔案的 `architecture` 與 `anima_v2_*` 中繼資料，因此能讀取 Connector 的載入器可以直接使用。
+- Connector 與來源模型的 `llm_adapter` 配套。如果同時合併 `llm_adapter`，Connector 的品質錨點就不再相符，節點會給出警告。
+- 2B 和 2.9B 節點不處理 Connector。
+
+### Anima Merge Layer-wise Save
 
 | 輸入              | 預設值                         | 含義                             |
 | ----------------- | ------------------------------ | -------------------------------- |
@@ -118,7 +174,7 @@ Load Diffusion Model (B) ─ model2 ┘
 載入檔案時，ComfyUI 會依裝置選擇推論型別，因此以 FP64 或 FP32 儲存並不代表以該精度取樣。`FP16` 的範圍遠小於
 `BF16`，超出的值會存為 FP16 的最大值並給出提示。
 
-> ComfyUI 內建的儲存節點也能儲存合併結果，但使用 model1 的資料型別，且不寫入合併歷史和警告。
+> ComfyUI 內建的儲存節點也能儲存合併結果，但使用較大模型的資料型別，且不寫入合併歷史和警告。
 
 ## 精度
 
@@ -130,7 +186,7 @@ ComfyUI 載入模型時可能會轉換權重（例如在偏好 BF16 的 GPU 上�
 - 如果某個權重無法與檔案對應（被其他節點在記憶體中修改、檔案被替換，或模型並非來自 safetensors 檔案），則使用
   記憶體中的權重。主控台會提示，儲存的檔案中也會記錄警告。
 - **其他**節點混入的部分（例如核心合併節點的第二個模型），使用 ComfyUI 記憶體中的值。
-- 取樣預覽使用 model1 的資料型別。精確結果是儲存的檔案。
+- 取樣預覽使用較大模型的資料型別。精確結果是儲存的檔案。
 
 ## 合併歷史
 
@@ -172,7 +228,8 @@ This file: [s:77d1c0ab45e8f902]
 
 ## 相容性
 
-- Anima 與 Anima，或 Cosmos Predict 2 2B 與 Cosmos Predict 2 2B（28 層）。
+- Anima 與 Anima，或 Cosmos Predict 2 2B 與 Cosmos Predict 2 2B。節點所支援的 28、40、52 層世代可以混合
+  （見[合併不同世代的模型](#合併不同世代的模型)）。
 - 模型類別、權重名稱和形狀必須完全一致，否則節點會停止並說明差異。這也包括 Anima 與 Predict 2 的組合以及 14B 模型。
 - FP32、FP16、BF16 和 FP8（包括 ComfyUI 的量化格式）可任意組合。以自有格式儲存權重的載入器（如 GGUF）未經測試。
 - 只處理擴散模型權重，不更動文字編碼器和 VAE。
@@ -213,7 +270,9 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 | ------------------- | ----------------------------------------------------------- |
 | `rust/core`         | 型別轉換、統計量、係數、求值（不依賴 Python）               |
 | `rust/py`           | PyO3 綁定（3.12+ 用 `abi3`，自由執行緒版 3.15+ 用 `abi3t`） |
-| `nodes.py`          | 兩個節點與相容性檢查                                        |
+| `nodes.py`          | 合併與儲存節點、相容性檢查                                  |
+| `loader.py`         | 載入器節點，以及它交給合併節點的值                          |
+| `architectures.py`  | 2B、2.9B、3.8B 的層結構及其對應關係                         |
 | `tensors.py`        | 以來源張量組合表示的權重；ComfyUI 修補                      |
 | `originals.py`      | 讀取並核對來源檔案中的權重                                  |
 | `history.py`        | 合併記錄                                                    |
@@ -254,7 +313,7 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 
 ### 與 ComfyUI 的整合
 
-合併節點傳回 model1 的副本，其修補是延遲求值的權重轉接器。合併後的權重只在 ComfyUI 需要時（以 model1 的型別）
+合併節點傳回兩個模型中較大者（一樣大時為 model1）的副本，其修補是延遲求值的權重轉接器。合併後的權重只在 ComfyUI 需要時（以該模型的型別）
 產生並保留，避免低顯示記憶體模式每一步都重新計算。當其他節點以 float64 計算時，會得到 float64 值。
 `ModelMergeSimple` 等核心節點可以使用合併結果。
 
@@ -286,7 +345,7 @@ BOLT 只支援 Linux 的二進位格式。二進位檔在各自平台測試後�
 BOLT 會改寫程式標頭，因此建置的最後會還原 `PT_GNU_STACK` 標頭。沒有它，glibc 2.41 及更新版本會拒絕載入該函式庫。Linux 工作在 Ubuntu 26.04 上執行並檢查這一點。
 
 ```bash
-gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
 Intel Mac 和 Windows on Arm 在 PyPI 上沒有目前版本的 PyTorch，因此只測試核心部分。

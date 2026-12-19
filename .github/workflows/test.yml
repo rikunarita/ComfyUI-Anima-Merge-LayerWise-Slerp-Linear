@@ -74,6 +74,10 @@ jobs:
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt"
           echo "COMFYUI_PATH=$RUNNER_TEMP/ComfyUI" >> "$GITHUB_ENV"
+      - name: Synthetic Anima 2.9B and 3.8B models
+        run: python -m pytest tests/test_architectures.py tests/test_comfy_architectures.py -v
+        env:
+          ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so
       - name: Test
         run: python -m pytest tests -v
         env:
@@ -96,6 +100,10 @@ jobs:
           git clone --depth 1 https://github.com/Comfy-Org/ComfyUI "$RUNNER_TEMP/ComfyUI"
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -r "$RUNNER_TEMP/ComfyUI/requirements.txt" pytest
+      - run: python -m pytest tests/test_architectures.py tests/test_comfy_architectures.py -q --show-capture=no
+        env:
+          ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so
+          COMFYUI_PATH: ${{ runner.temp }}/ComfyUI
       - run: python -m pytest tests -q --show-capture=no
         env:
           ANIMA_MERGE_CORE: ${{ github.workspace }}/rust/target/release/lib_anima_merge_core.so

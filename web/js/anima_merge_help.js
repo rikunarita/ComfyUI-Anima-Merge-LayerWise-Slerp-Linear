@@ -2,13 +2,12 @@
 // The panel sits beside the node and lets every pointer event through.
 import { app } from "../../scripts/app.js";
 
-const NODE = "ModelMergeAnima";
 const GAP = 10;
 const MARGIN = 8;
 const DIALOG = ".graphdialog, .p-dialog";
 
 let texts = null;
-let current = null; // { name, anchor() -> { row, node } or null }
+let current = null; // { node (class), name, anchor() -> { row, node } or null }
 let dragging = false;
 let panel = null;
 let frame = 0;
@@ -20,17 +19,20 @@ function language() {
     return /^ja/i.test(locale) ? "ja" : "en";
 }
 
-const isLayer = (name) => Boolean(texts?.en.layers[name]);
+// the layer texts of a node, if it is one of the merge nodes
+const layersOf = (node) => texts?.en.nodes[node?.comfyClass];
+const isLayer = (node, name) => Boolean(layersOf(node)?.[name]);
 
 // Nodes 2.0: every widget row is an element
 function domTarget(element) {
     const row = element.closest?.('[data-testid="node-widget"][data-widget-name]');
     const box = row?.closest("[data-node-id]");
-    if (!box || !isLayer(row.dataset.widgetName)) return null;
+    if (!box) return null;
     const graph = app.canvas.graph;
     const node = graph.getNodeById(box.dataset.nodeId) ?? graph.getNodeById(Number(box.dataset.nodeId));
-    if (node?.comfyClass !== NODE) return null;
+    if (!isLayer(node, row.dataset.widgetName)) return null;
     return {
+        node: node.comfyClass,
         name: row.dataset.widgetName,
         anchor: () =>
             row.isConnected ? { row: row.getBoundingClientRect(), node: box.getBoundingClientRect() } : null,
@@ -42,11 +44,12 @@ function canvasTarget(event) {
     if (event.target !== app.canvas.canvas) return null;
     const [x, y] = app.canvas.convertEventToCanvasOffset(event);
     const node = app.canvas.graph.getNodeOnPos(x, y);
-    if (node?.comfyClass !== NODE || node.flags?.collapsed) return null;
+    if (!layersOf(node) || node.flags?.collapsed) return null;
     const height = globalThis.LiteGraph.NODE_WIDGET_HEIGHT;
     const widget = node.widgets?.find((w) => y >= node.pos[1] + w.last_y && y <= node.pos[1] + w.last_y + height);
-    if (!widget || !isLayer(widget.name)) return null;
+    if (!widget || !isLayer(node, widget.name)) return null;
     return {
+        node: node.comfyClass,
         name: widget.name,
         anchor: () => {
             if (!app.canvas.graph.nodes.includes(node) || node.flags?.collapsed) return null;
@@ -116,14 +119,14 @@ function hide() {
 
 function show(target) {
     if (!target) return hide();
-    const changed = !current || current.name !== target.name;
+    const changed = !current || current.name !== target.name || current.node !== target.node;
     current = target;
     panel ??= createPanel();
     if (changed || panel.style.display === "none") {
         const help = texts[language()];
         const [title, body, note] = panel.children;
         title.textContent = target.name;
-        body.textContent = help.layers[target.name];
+        body.textContent = help.nodes[target.node][target.name];
         note.textContent = help.note;
         panel.style.display = "block";
     }

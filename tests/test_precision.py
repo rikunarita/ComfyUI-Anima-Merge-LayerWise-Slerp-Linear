@@ -24,7 +24,7 @@ import torch
 from comfy.ldm.anima import model as anima
 from comfy_extras.nodes_model_merging import ModelMergeSimple
 from safetensors.torch import load_file, save_file
-from test_comfy import MERGE, ROOT, header_of, history, nodes, save
+from test_comfy import GROUPS, MERGE, ROOT, header_of, history, nodes, save
 
 native = __import__("anima_merge.native", fromlist=["native"])
 LAYER = "blocks.0.mlp.layer1.weight"
@@ -89,7 +89,7 @@ def load(path, **options):
 
 
 def merge(model1, model2, ratio=0.5, mode="linear"):
-    return MERGE.merge(model1, model2, mode, **dict.fromkeys(nodes.GROUPS, ratio))[0]
+    return MERGE.merge(nodes.ModelPair(model1, model2), mode, **dict.fromkeys(GROUPS, ratio))[0]
 
 
 def saved(path):

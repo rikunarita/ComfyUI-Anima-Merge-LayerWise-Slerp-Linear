@@ -1,7 +1,7 @@
-# ComfyUI Anima Merge (Slerp / Linear)
+# ComfyUI Anima Merge Layer-wise (Slerp / Linear)
 
 <p align="center">
-  <img alt="ComfyUI Anima Merge (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
+  <img alt="ComfyUI Anima Merge Layer-wise (Slerp / Linear)" src="assets/anima-merge-thumbnail.svg" width="860">
 </p>
 
 <p align="center">
@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
-  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/test.yml/badge.svg"></a>
+  <a href="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml"><img alt="Build binaries" src="https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear/actions/workflows/build.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <br>
   <a href="https://www.python.org/"><img alt="Python 3.12–3.15" src="https://img.shields.io/badge/Python-3.12--3.15-3776AB?logo=python&logoColor=white"></a>
@@ -30,12 +30,15 @@
   <img alt="Verified on Intel and AMD x86_64" src="https://img.shields.io/badge/verified-Intel_%7C_AMD_x86__64-2ea44f">
 </p>
 
-Anima モデルを Slerp または線形補間でマージします。ブロックごとの比率と LLM アダプターの比率を指定できます。
-Cosmos Predict 2 2B にも使えます。
+Anima モデルを Slerp または線形補間で、層ごとにマージします。ブロックごと、LLM アダプターごとにスライダーがあります。
+元の 2B に加えて、アーキテクチャを拡張した **Anima 2.9B** と **Anima 3.8B** に対応し、Cosmos Predict 2 2B にも使えます。
 
 ## 特長
 
-- **Slerp と線形**を選択可能。28 個のブロック、各エンベッダー、最終層、LLM アダプターを個別のスライダーで調整
+- **Slerp と線形**を選択可能。すべてのブロック、各エンベッダー、最終層、LLM アダプターを個別のスライダーで調整
+- **2B・2.9B・3.8B 対応**: アーキテクチャごとにマージノードがあり、世代の違うモデル同士もマージ可能
+  （[世代の違うモデルのマージ](#世代の違うモデルのマージ)を参照）
+- **ローダー 1 つ、入力 1 つ**: ローダーノードがモデル 1 とモデル 2 を読み込み、1 つの値としてマージノードに渡します
 - **画面上のレイヤー解説**: スライダーにポインターを合わせると、ノードの横にそのレイヤーの役割を表示
 - **高精度**: 重みをモデルファイルから読み込み、CPU 上の float64 で計算して、FP64・FP32・BF16（既定）・FP16 へ一度だけ丸めて保存
 - **省メモリ**: マージ時は係数を計算するだけで、保存はテンソルを 1 つずつ処理
@@ -49,45 +52,73 @@ Cosmos Predict 2 2B にも使えます。
 [comfy-cli](https://github.com/Comfy-Org/comfy-cli) を使う場合:
 
 ```bash
-comfy node install comfyui-anima-merge-slerp-linear
+comfy node install comfyui-anima-merge-layerwise-slerp-linear
 ```
 
 `custom_nodes` にクローンする場合:
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+git clone https://github.com/rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
-ComfyUI を再起動してください。2 つのノードは **model → merging → model specific** にあります。
+ComfyUI を再起動してください。ノードはノードライブラリの **Anima Merge Layer-wise (Slerp ∕ Linear)** フォルダにあります。
+この名前の `∕` は U+2215（DIVISION SLASH）で、`/` によく似た別の文字です。ComfyUI はカテゴリ名を本物の `/` ごとに区切るため、
+`/` を使うと名前が 2 つのフォルダに分かれてしまいます。
+
+> **旧パッケージ `comfyui-anima-merge-slerp-linear` からの移行:** このパッケージはその後継で、名前が変わり
+> （`comfyui-anima-merge-layerwise-slerp-linear`）、ノードも入れ替わりました。`ModelMergeAnima` と `ModelMergeAnimaSave` は
+> なくなったため、これらを使ったワークフローは、ローダー、マージノード、保存ノードで組み直してください。旧パッケージで
+> マージしたファイルの履歴はそのまま読めます。
 
 ## 使い方
 
 ```text
-Load Diffusion Model (A) ─ model1 ┐
-                                  ├─ Model Merge Anima ── Model Merge Anima Save
-Load Diffusion Model (B) ─ model2 ┘
+Anima Merge Layer-wise Loader ── models ── Anima Merge Layer-wise 3.8B ── model ── Anima Merge Layer-wise Save
+  model1: ファイル または MODEL               （または 2.9B、2B）
+  model2: ファイル または MODEL
 ```
 
-1. 2 つのモデルをつなぎます。どのスライダーも **model1 の割合**です。`1.0` なら model1、`0.0` なら model2 になります。
-2. スライダーの初期値は `1.0` です。**先に値を設定してください**。初期値のままでは model1 がそのまま出力されます。
-3. 実行すると、`ComfyUI/output/diffusion_models/` にファイルが保存されます。
-4. 使うときは `ComfyUI/models/diffusion_models/` に移動します。
+1. ローダーで 2 つのモデルファイルを選び（または `MODEL` を接続し）、`models` を、2 つのうち**大きいほう**のアーキテクチャの
+   マージノードにつなぎます。28 ブロックなら 2B、40 なら 2.9B、52 なら 3.8B です。
+2. どのスライダーも **model1 の割合**です。`1.0` なら model1、`0.0` なら model2 になります。
+3. スライダーの初期値は `1.0` です。**先に値を設定してください**。初期値のままでは model1 がそのまま出力されます。
+4. 実行すると、`ComfyUI/output/diffusion_models/` にファイルが保存されます。
+5. 使うときは `ComfyUI/models/diffusion_models/` に移動します。
 
 保存する前に比率を試したい場合は、出力の `MODEL` をそのままサンプラーにつなげられます。
 
 ## ノード
 
-### Model Merge Anima (Slerp / Linear)
+### Anima Merge Layer-wise Loader
 
-| 入力                                              | 内容                                                     |
-| ------------------------------------------------- | -------------------------------------------------------- |
-| `model1`, `model2`                                | 2 つの Anima モデル（または 2 つの Cosmos Predict 2 2B） |
-| `merge_mode`                                      | `slerp` または `linear`                                  |
-| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | 入力とタイムステップのエンベッダー                       |
-| `blocks.0.` … `blocks.27.`                        | 28 個の Transformer ブロック                             |
-| `final_layer.`                                    | 出力層                                                   |
-| `llm_adapter.`                                    | Anima のテキストアダプター（Predict 2 では効果なし）     |
+| 入力                                   | 内容                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `model1`, `model2`                     | `models/diffusion_models` のファイル                                               |
+| `model1_dtype`, `model2_dtype`         | `as_stored`（既定）はファイルに保存された型のまま、`default` は ComfyUI が選んだ型 |
+| `model1_input`, `model2_input`（任意） | ファイルの代わりに使う `MODEL`（マージ結果、LoRA を適用したモデルなど）            |
+
+出力 `models` は、2 つのモデルを 1 つの値にまとめたものです。マージノードの入力は、この 1 つだけです。
+`as_stored` では FP32 のファイルを FP32 のまま読み込むので、マージ前に丸められることがありません。BF16 のファイルの
+2 倍のメモリが必要です。
+
+### マージノード
+
+| ノード                                       | ID                       | マージできるモデル             | スライダー数 |
+| -------------------------------------------- | ------------------------ | ------------------------------ | ------------ |
+| Anima Merge Layer-wise 2B (Slerp / Linear)   | `AnimaMergeLayerWise20B` | 2B（28 ブロック）              | 33           |
+| Anima Merge Layer-wise 2.9B (Slerp / Linear) | `AnimaMergeLayerWise29B` | 2.9B（40 ブロック）と 2B       | 45           |
+| Anima Merge Layer-wise 3.8B (Slerp / Linear) | `AnimaMergeLayerWise38B` | 3.8B（52 ブロック）と 2.9B・2B | 58           |
+
+| 入力                                              | 内容                                                      |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| `models`                                          | ローダーの出力                                            |
+| `merge_mode`                                      | `slerp` または `linear`                                   |
+| `x_embedder.`, `t_embedder.`, `t_embedding_norm.` | 入力とタイムステップのエンベッダー                        |
+| `blocks.0.` …                                     | Transformer ブロック（`blocks.27.`、`.39.`、`.51.` まで） |
+| `final_layer.`                                    | 出力層                                                    |
+| `llm_adapter.`                                    | Anima のテキストアダプター（Predict 2 では効果なし）      |
+| `anima_v2_connector.`（3.8B ノードのみ）          | 3.8B v1.1 のファイルに同梱された Semantic Connector       |
 
 レイヤーのスライダーにポインターを合わせている間と、ドラッグしている間は、ノードの横に解説が表示されます。
 解説は**目安であり、効果を保証するものではありません**。`blocks.0.`〜`blocks.27.` の解説は
@@ -99,9 +130,42 @@ Load Diffusion Model (B) ─ model2 ┘
 
 次のテンソルは弧を考える意味がないため、`slerp` モードでも**線形**でマージします: バイアスなどの 1 次元テンソル、
 要素数 64 未満、ほぼ平行または正反対（|cos| > 0.9995）、ほぼゼロ、NaN や Inf を含むもの、および Slerp の結果が
-model1 の型や保存する型に収まらないまれな場合。各方式を使ったテンソル数はコンソールに表示されます。
+マージ結果の型（大きいほうのモデルの型）や保存する型に収まらないまれな場合。各方式を使ったテンソル数はコンソールに表示されます。
 
-### Model Merge Anima Save
+### 世代の違うモデルのマージ
+
+2.9B と 3.8B は、前の世代のブロックの間に 12 個の新しいブロックを挿入して作られているため、ブロック番号は世代ごとに
+ずれます。そこで各マージノードは、**自分の世代とそれ以前のすべての世代**のモデルを受け付け、小さいモデルの各ブロックを、
+同じ重みを持つ大きいモデルのブロックに対応させます。
+
+- スライダーの番号は、そのノード自身のアーキテクチャのものです（3.8B ノードなら `blocks.0.` 〜 `blocks.51.`）。
+- 結果は、2 つのうち**大きいほう**のモデルの構成になり、そのモデルの重みから始まります。両方が持つブロックはマージし、
+  それ以外は大きいモデルの重みのままです。
+- 片方のモデルにしかないブロック、またはどちらにもないブロックのスライダーは**無視**されます。たとえば、片方が 2B のときの
+  2.9B ノードの `blocks.2.` や、3.8B ノードで 2.9B 同士をマージするときの、3.8B で追加された 12 ブロックのスライダー
+  （結果は 2.9B モデルです）。
+- ノードが対応するより多くのブロックを持つモデル（2.9B ノードに 3.8B モデルなど）は受け付けません。
+
+| 世代 | 前の世代に挿入されたブロック（その世代での番号） | 出典                                                                                              |
+| ---- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 2.9B | 2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36      | [Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B) 付属の `expand_manifest.json`      |
+| 3.8B | 3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47     | 公開されていません。公開済みの重みを比較して求めたもので、独立した 2 つのコミュニティの解析が一致 |
+
+レイヤー解説のパネルには、2B から引き継いだブロックには 2B の解説を表示し、後の世代で追加されたブロックはその旨を表示します。
+
+### 3.8B のコネクター
+
+Anima 3.8B v1.1 のファイルには、拡散モデルのほかに Semantic Connector v2 の重み（`net.anima_v2_connector.*`）が同梱されています。
+ComfyUI はこれを無視しますが、3.8B ノードはファイルの追加テンソルとして扱います。
+
+- 両方のモデルにコネクターがあれば `anima_v2_connector.` スライダーでマージし、片方だけならそのままコピーします。
+- 保存するファイルには、元の名前のままコネクターを書き込み、ファイルの `architecture` と `anima_v2_*` メタデータも引き継ぐため、
+  コネクターを読むローダーでそのまま使えます。
+- コネクターは、由来モデルの `llm_adapter` と対になっています。`llm_adapter` もマージすると、コネクターの品質アンカーが
+  合わなくなるため、ノードが警告を出します。
+- 2B と 2.9B のノードはコネクターを扱いません。
+
+### Anima Merge Layer-wise Save
 
 | 入力              | 既定値                         | 内容                                         |
 | ----------------- | ------------------------------ | -------------------------------------------- |
@@ -119,7 +183,7 @@ model1 の型や保存する型に収まらないまれな場合。各方式を�
 ComfyUI は読み込み時に環境に合った推論用の型を選ぶため、FP64 や FP32 で保存しても、その精度で推論されるとは限りません。
 `FP16` は `BF16` より表せる範囲がかなり狭く、超えた値は FP16 の最大値として保存し、警告します。
 
-> ComfyUI 標準の保存ノードでもマージ結果を保存できますが、model1 の型になり、マージ履歴も警告も書き込まれません。
+> ComfyUI 標準の保存ノードでもマージ結果を保存できますが、大きいほうのモデルの型になり、マージ履歴も警告も書き込まれません。
 
 ## 精度
 
@@ -132,7 +196,7 @@ ComfyUI はモデルを読み込むときに重みを変換することがあり
 - ファイルと照合できない重み（別のノードがメモリ上で書き換えた、ファイルが差し替えられた、safetensors 以外から
   読み込んだ場合）は、メモリ上の値を使います。コンソールに表示し、保存ファイルにも警告を記録します。
 - **別の**ノードが混ぜ込む分（標準マージノードの 2 つ目のモデルなど）は、ComfyUI がメモリに持っている値を使います。
-- サンプラーで試すときの重みは model1 の型です。正確な結果は保存したファイルです。
+- サンプラーで試すときの重みは、大きいほうのモデルの型です。正確な結果は保存したファイルです。
 
 ## マージ履歴
 
@@ -177,7 +241,8 @@ Inf は混ざりません。
 
 ## 対応範囲
 
-- Anima 同士、または Cosmos Predict 2 2B 同士（28 ブロック）。
+- Anima 同士、または Cosmos Predict 2 2B 同士。ノードが対応する 28・40・52 ブロックの世代であれば、世代が混在していても
+  かまいません（[世代の違うモデルのマージ](#世代の違うモデルのマージ)を参照）。
 - モデルのクラス、重みの名前、形状が完全に一致する必要があります。一致しない場合は、違いを示すエラーで停止します。
   Anima と Predict 2 の組み合わせや 14B モデルも対象外です。
 - FP32・FP16・BF16・FP8（ComfyUI の量子化形式を含む）は自由に組み合わせられます。GGUF のように独自形式で重みを持つ
@@ -220,7 +285,9 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 | ------------------- | --------------------------------------------------------------------- |
 | `rust/core`         | 型変換、統計量、係数、評価（Python に依存しない）                     |
 | `rust/py`           | PyO3 バインディング（3.12 以降は `abi3`、フリースレッド版は `abi3t`） |
-| `nodes.py`          | 2 つのノードと互換性チェック                                          |
+| `nodes.py`          | マージノードと保存ノード、互換性チェック                              |
+| `loader.py`         | ローダーノードと、マージノードに渡す値                                |
+| `architectures.py`  | 2B・2.9B・3.8B のブロック構成と、その間の対応表                       |
 | `tensors.py`        | 元テンソルの線形結合としての重み、ComfyUI 用パッチ                    |
 | `originals.py`      | 元ファイルの重みの読み込みと照合                                      |
 | `history.py`        | マージ記録                                                            |
@@ -263,8 +330,8 @@ COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests   # plus the node tests
 
 ### ComfyUI との統合
 
-マージノードは、遅延評価の重みアダプターをパッチとして持つ model1 の複製を返します。マージした重みは ComfyUI が必要とした
-ときにだけ（model1 の型で）作り、低 VRAM でのパッチ適用がステップごとに再計算しないよう保持します。別のノードが float64 で
+マージノードは、遅延評価の重みアダプターをパッチとして持つ 2 つのうち大きいほう（同じ大きさなら model1）の複製を返します。マージした重みは ComfyUI が必要とした
+ときにだけ（そのモデルの型で）作り、低 VRAM でのパッチ適用がステップごとに再計算しないよう保持します。別のノードが float64 で
 計算する場合は、float64 の値を渡します。`ModelMergeSimple` などの標準ノードにもつなげられます。
 
 保存ノードは、テンソルを 1 つずつ保存先の型へ直接評価して書き出します。ヘッダーは確保しておいた領域に最後に書き込み、
@@ -296,7 +363,7 @@ BOLT は Linux のバイナリ形式にのみ対応します。バイナリは�
 BOLT はプログラムヘッダーを書き換えるため、ビルドの最後に `PT_GNU_STACK` ヘッダーを復元します。これがないと glibc 2.41 以降ではライブラリを読み込めません。Linux のジョブは Ubuntu 26.04 で実行し、これを検査します。
 
 ```bash
-gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-Slerp-Linear
+gh attestation verify bin/linux-x86_64/_anima_merge_core.abi3.so --repo rikunarita/ComfyUI-Anima-Merge-LayerWise-Slerp-Linear
 ```
 
 Intel Mac と Windows on Arm は、PyPI に現行の PyTorch がないため、コア部分のみをテストしています。

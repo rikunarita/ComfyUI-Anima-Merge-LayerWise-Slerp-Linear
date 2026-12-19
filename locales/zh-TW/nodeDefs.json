@@ -1,15 +1,40 @@
 {
-  "ModelMergeAnima": {
-    "description": "用 Slerp 或線性插值合併兩個 Anima（或 Cosmos Predict 2 2B）模型。各數值是 model1 的占比：1.0 保留 model1，0.0 使用 model2。",
+  "AnimaMergeLayerWiseLoader": {
+    "description": "載入要合併的兩個模型，並作為一個值交給合併節點。每個模型可來自檔案，或來自 MODEL 輸入（合併結果、已套用 LoRA 的模型）。",
     "inputs": {
       "model1": {
-        "tooltip": "數值為 1.0 時保留的模型。合併結果沿用它的資料型別。"
+        "tooltip": "模型 1（滑桿值為 1.0 時保留）。連接 model1_input 後忽略。"
+      },
+      "model1_dtype": {
+        "tooltip": "as_stored：依檔案中儲存的類型載入（FP32 檔案所需記憶體是 BF16 檔案的兩倍）。default：ComfyUI 為你的裝置選擇的類型。"
       },
       "model2": {
-        "tooltip": "數值為 0.0 時使用的模型。"
+        "tooltip": "模型 2（滑桿值為 0.0 時採用）。連接 model2_input 後忽略。"
+      },
+      "model2_dtype": {
+        "tooltip": "as_stored：依檔案中儲存的類型載入（FP32 檔案所需記憶體是 BF16 檔案的兩倍）。default：ComfyUI 為你的裝置選擇的類型。"
+      },
+      "model1_input": {
+        "tooltip": "用這個模型取代檔案，作為模型 1。"
+      },
+      "model2_input": {
+        "tooltip": "用這個模型取代檔案，作為模型 2。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "交給合併節點的模型 1 和模型 2。"
+      }
+    }
+  },
+  "AnimaMergeLayerWise20B": {
+    "description": "依層用 Slerp 或線性插值合併兩個 Anima（或 Cosmos Predict 2 2B）模型（28 個層）。每個值是 model1 的占比：1.0 保留 model1，0.0 取 model2。",
+    "inputs": {
+      "models": {
+        "tooltip": "模型 1 和模型 2，來自 Anima Merge Layer-wise Loader。"
       },
       "merge_mode": {
-        "tooltip": "slerp：逐張量對方向和模長插值。linear：加權平均。"
+        "tooltip": "slerp：依張量分別插值方向與範數。linear：加權平均。"
       }
     },
     "outputs": {
@@ -18,8 +43,40 @@
       }
     }
   },
-  "ModelMergeAnimaSave": {
-    "description": "儲存 Anima 擴散模型。合併後的權重會從來源模型以 float64 重新計算，並只捨入一次到所選型別。",
+  "AnimaMergeLayerWise29B": {
+    "description": "依層用 Slerp 或線性插值合併兩個 Anima 2.9B 模型（40 個層），或一個 2.9B 與一個 2B 模型。2B 的層會對應到權重相同的 2.9B 層；2B 沒有的 12 個層保留 2.9B 模型的權重，其滑桿被忽略。每個值是 model1 的占比：1.0 保留 model1，0.0 取 model2。",
+    "inputs": {
+      "models": {
+        "tooltip": "模型 1 和模型 2，來自 Anima Merge Layer-wise Loader。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp：依張量分別插值方向與範數。linear：加權平均。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "合併後的模型，層結構取兩個模型中較大者。"
+      }
+    }
+  },
+  "AnimaMergeLayerWise38B": {
+    "description": "依層用 Slerp 或線性插值合併兩個 Anima 3.8B 模型（52 個層），或一個 3.8B 與一個 2.9B 或 2B 模型。較小模型的層會對應到權重相同的 3.8B 層；較小模型沒有的層保留 3.8B 模型的權重，其滑桿被忽略。3.8B v1.1 檔案內建的 Semantic Connector 用專屬滑桿合併，只有一個模型有時則直接複製。每個值是 model1 的占比：1.0 保留 model1，0.0 取 model2。",
+    "inputs": {
+      "models": {
+        "tooltip": "模型 1 和模型 2，來自 Anima Merge Layer-wise Loader。"
+      },
+      "merge_mode": {
+        "tooltip": "slerp：依張量分別插值方向與範數。linear：加權平均。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "合併後的模型，層結構取兩個模型中較大者。"
+      }
+    }
+  },
+  "AnimaMergeLayerWiseSave": {
+    "description": "儲存 Anima 擴散模型。合併後的權重由來源模型以 float64 重新計算，只向所選類型取整一次。",
     "inputs": {
       "model": {
         "tooltip": "要儲存的模型。"
@@ -28,10 +85,10 @@
         "tooltip": "輸出資料夾內的檔名前綴。"
       },
       "save_dtype": {
-        "tooltip": "儲存檔案的數值型別。官方 Anima 模型為 BF16。"
+        "tooltip": "儲存檔案的數值類型。官方 Anima 使用 BF16。"
       },
       "record_metadata": {
-        "tooltip": "將合併歷史和工作流程寫入檔案。"
+        "tooltip": "把合併歷史和工作流程寫入檔案。"
       }
     }
   }
